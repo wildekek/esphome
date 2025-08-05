@@ -1,0 +1,33 @@
+esphome:
+  name: canbus-extended-transport-test
+  friendly_name: CANBus Extended ID Packet Transport Test
+
+esp32:
+  board: esp32dev
+  framework:
+    type: arduino
+
+# Define the CAN bus
+canbus:
+  - platform: esp32_can
+    id: my_canbus
+    rx_pin: GPIO21
+    tx_pin: GPIO22
+    can_id: 0x123
+    bit_rate: 250KBPS
+
+# Define packet transport with extended ID optimization
+packet_transport:
+  platform: canbus
+  canbus_id: my_canbus
+  can_id: 0x01234567  # Extended ID - base transport ID will be 0x048
+  use_extended_id: true
+  update_interval: 10s
+  sensors:
+    - sensor_id1
+
+sensor:
+  - platform: template
+    id: sensor_id1
+    name: "Test Sensor"
+    lambda: return 42.0;

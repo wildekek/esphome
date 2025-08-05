@@ -1,0 +1,66 @@
+esphome:
+  name: canbus-packet-transport-test
+  friendly_name: CANBus Packet Transport Test
+
+esp32:
+  board: esp32dev
+  framework:
+    type: arduino
+
+# Define the CAN bus
+canbus:
+  - platform: esp32_can
+    id: my_canbus
+    rx_pin: GPIO21
+    tx_pin: GPIO22
+    can_id: 0x123
+    bit_rate: 250KBPS
+
+# Define the packet transport over CAN using extended IDs
+packet_transport:
+  platform: canbus
+  canbus_id: my_canbus
+  can_id: 0x12345678  # Extended ID - upper 9 bits (0x048) will be base transport ID
+  use_extended_id: true
+  update_interval: 5s
+  encryption: "our key goes here"
+  rolling_code_enable: true
+  ping_pong_enable: true
+  binary_sensors:
+    - binary_sensor_id1
+    - id: binary_sensor_id1
+      broadcast_id: other_id
+  sensors:
+    - sensor_id1
+    - id: sensor_id1
+      broadcast_id: other_id
+  providers:
+    - name: some-device-name
+      encryption: "their key goes here"
+
+sensor:
+  - platform: template
+    id: sensor_id1
+    name: "Test Sensor"
+    lambda: return 42.0;
+  - platform: packet_transport
+    provider: some-device-name
+    id: our_id
+    name: "Remote Sensor"
+    internal: true
+    remote_id: some_sensor_id
+
+binary_sensor:
+  - platform: packet_transport
+    provider: unencrypted-device
+    id: other_binary_sensor_id
+    name: "Remote Binary Sensor"
+    internal: true
+  - platform: packet_transport
+    provider: some-device-name
+    type: status
+    name: "Some-Device Status"
+    internal: true
+  - platform: template
+    id: binary_sensor_id1
+    name: "Test Binary Sensor"

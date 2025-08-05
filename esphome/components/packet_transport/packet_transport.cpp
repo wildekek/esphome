@@ -193,10 +193,11 @@ static void add(std::vector<uint8_t> &vec, const char *str) {
 }
 
 void PacketTransport::setup() {
+  ESP_LOGD(TAG, "PacketTransport setup starting");
   this->name_ = App.get_name().c_str();
   if (strlen(this->name_) > 255) {
+    this->status_set_error("Device name exceeds 255 characters");
     this->mark_failed();
-    this->status_set_error("Device name exceeds 255 chars");
     return;
   }
   this->resend_ping_key_ = this->ping_pong_enable_;
@@ -212,27 +213,45 @@ void PacketTransport::setup() {
     ESP_LOGV(TAG, "Rolling code incremented, upper part now %u", (unsigned) this->rolling_code_[1]);
   }
 #ifdef USE_SENSOR
+  ESP_LOGD(TAG, "Setting up sensor callbacks, count: %zu", this->sensors_.size());
   for (auto &sensor : this->sensors_) {
+    if (sensor.sensor == nullptr) {
+      this->status_set_error("Sensor reference is null - check sensor configuration");
+      this->mark_failed();
+      return;
+    }
+    ESP_LOGD(TAG, "Setting up callback for sensor: %s", sensor.sensor->get_name().c_str());
     sensor.sensor->add_on_state_callback([this, &sensor](float x) {
       this->updated_ = true;
       sensor.updated = true;
     });
   }
+  ESP_LOGD(TAG, "Sensor callbacks setup completed");
 #endif
 #ifdef USE_BINARY_SENSOR
+  ESP_LOGD(TAG, "Setting up binary sensor callbacks, count: %zu", this->binary_sensors_.size());
   for (auto &sensor : this->binary_sensors_) {
+    if (sensor.sensor == nullptr) {
+      ESP_LOGE(TAG, "Binary sensor reference is null - sensor may not exist in configuration");
+      this->mark_failed();
+      return;
+    }
+    ESP_LOGD(TAG, "Setting up callback for binary sensor: %s", sensor.sensor->get_name().c_str());
     sensor.sensor->add_on_state_callback([this, &sensor](bool value) {
       this->updated_ = true;
       sensor.updated = true;
     });
   }
+  ESP_LOGD(TAG, "Binary sensor callbacks setup completed");
 #endif
+  ESP_LOGD(TAG, "Initializing packet header");
   // initialise the header. This is invariant.
   add(this->header_, MAGIC_NUMBER);
   add(this->header_, this->name_);
   // pad to a multiple of 4 bytes
   while (this->header_.size() & 0x3)
     this->header_.push_back(0);
+  ESP_LOGD(TAG, "PacketTransport setup completed successfully");
 }
 
 void PacketTransport::init_data_() {
